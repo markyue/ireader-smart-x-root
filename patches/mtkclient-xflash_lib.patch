@@ -1,0 +1,63 @@
+--- a/mtkclient/Library/DA/xflash/xflash_lib.py
++++ b/mtkclient/Library/DA/xflash/xflash_lib.py
+@@ -84,7 +84,7 @@
+ 
+     def ack(self, rstatus=True):
+         try:
+-            if self.mtk.config.chipconfig.dacode in [0x6781]:
++            if self.mtk.config.chipconfig.dacode in [0x6781, 0x8167]:
+                 stmp = pack("<IIII", self.cmd.MAGIC, self.data_type.DT_PROTOCOL_FLOW, 4, 0)
+                 self.usbwrite(stmp)
+             else: # needed for 0x6750, 0x6762, 0x6785, 0x6761, 0x6771
+@@ -719,9 +719,13 @@
+             buffer = bytearray()
+         storage, parttype, length = partinfo
+         pg = progress(total=length, prefix="Read:", guiprogress=self.mtk.config.guiprogress)
+-        # Get optimal packet sizes
+-        plen = self.get_packet_length()
+-        read_packet_length = plen.read_packet_length if plen else 0x100000  # fallback 1MB
++        # Get optimal packet sizes (cache after first successful query: some
++        # MT8167 DA builds only answer GET_PACKET_LENGTH once per session)
++        if not hasattr(self, "_cached_read_packet_length"):
++            plen = self.get_packet_length()
++            if plen:
++                self._cached_read_packet_length = plen.read_packet_length
++        read_packet_length = getattr(self, "_cached_read_packet_length", 0x100000)
+         max_usb_packet = self.mtk.port.cdc.get_read_packetsize()
+         bytesread = 0
+         try:
+@@ -766,14 +770,26 @@
+                     else:
+                         print("Error: Invalid slength")
+                         break
+-            # Final acknowledge
+-            status = self.usbread(12, maxtimeout=5000)
+-            magic, _, slength = unpack("<III", status)
+-            if magic == 0xFEEEEEEF:
+-                resdata = self.usbread(slength, w_max_packet_size=slength)
+-                if slength == 4:
+-                    if unpack("<I", resdata)[0] != 0:
+-                        self.error("Read completed with error status")
++            # Final acknowledge (lenient): some older DA builds don't send a trailing
++            # status after the last data chunk. If we already received all requested
++            # bytes, only wait briefly and continue with the data we actually received.
++            complete = (bytesread == length)
++            status = self.usbread(12, maxtimeout=(2 if complete else 5000))
++            if len(status) == 12:
++                magic, _, slength = unpack("<III", status)
++                if magic == 0xFEEEEEEF:
++                    resdata = self.usbread(slength, w_max_packet_size=slength)
++                    if slength == 4:
++                        if len(resdata) != 4 or unpack("<I", resdata)[0] != 0:
++                            self.error("Read completed with error status")
++                            complete = False
++                else:
++                    self.error(f"Invalid final status magic: {hex(magic)}")
++                    complete = False
++            elif complete:
++                self.info("No trailing status after full read; continuing with received data")
++            if not complete:
++                raise IOError(f"read incomplete: {bytesread}/{length}")
+             if filename:
+                 rq.put(None)
+                 worker.join(timeout=30)
