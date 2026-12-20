@@ -2,6 +2,7 @@
 
 设备：iReader Smart X 第一代（MT8167，2 GB + 128 GB，Android 7，build `V700_13`）。
 以下均来自真机；原始文本在作者本机，公开时把设备序列号替换成了 `<serial-redacted>`。
+对应图片见 `docs/images/`：`root-shell.png` 对应第 1 节；`usb-enumeration.png` 对应第 2 节；`device-about.png` 是 `adb exec-out screencap -p` 直接从设备抓下来的“平板电脑状态”页面（未做内容修改）。
 
 ## 1. ADB / root
 

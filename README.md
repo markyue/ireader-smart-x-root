@@ -39,6 +39,20 @@ $ uname -a → Linux localhost 4.4.22 #1 SMP PREEMPT Mon Dec 22 21:23:00 CST 202
 USB 枚举：`0e8d:2000`（MT65xx Preloader）→ 约 18 秒后 `0e8d:201d`（MTP+ADB，产品名 `Smart X`）→ **保持稳定，无重复枚举**。
 完整取证见 [`docs/evidence.md`](docs/evidence.md)。
 
+### 证据图
+
+![iReader Smart X root shell](docs/images/root-shell.png)
+
+*图 1：真机 `adb shell id` / `getenforce` / `getprop` 输出（按真实终端输出渲染为图；设备序列号已隐藏）。*
+
+![USB enumeration](docs/images/usb-enumeration.png)
+
+*图 2：macOS 内核 USB 日志摘录：`0e8d:2000`（MT65xx Preloader）→ `0e8d:201d`（Smart X，MTP+ADB）；13:21:25 之后到 13:37 没有新的 `0e8d` 事件，未再重枚举。*
+
+![Smart X 平板电脑状态](docs/images/device-about.png)
+
+*图 3：`adb exec-out screencap -p` 从设备直接抓取的“平板电脑状态”页：型号 Smart X、Android 7、内核 4.4.22、版本号 V700_13、安全补丁级别 2017 年 11 月。*
+
 ---
 
 ## 2. 适用设备与前提
@@ -91,7 +105,11 @@ USB 枚举：`0e8d:2000`（MT65xx Preloader）→ 约 18 秒后 `0e8d:201d`（MT
 └── docs/
     ├── evidence.md                      真机 ADB/USB 证据（去敏）
     ├── failed-attempts.md               失败路径/避坑详单
-    └── boot-format.md                   boot.img 字节布局与校验分析
+    ├── boot-format.md                   boot.img 字节布局与校验分析
+    └── images/
+        ├── root-shell.png               真机 root 验证终端输出（序列号已隐藏）
+        ├── usb-enumeration.png          内核 USB 枚举日志摘录
+        └── device-about.png             设备“平板电脑状态”页真实截图
 ```
 
 不包含：原始厂商 `boot.img`（避免再分发厂商固件）、带作者个人公钥的 `boot_patched.img`、任何个人路径/序列号。
